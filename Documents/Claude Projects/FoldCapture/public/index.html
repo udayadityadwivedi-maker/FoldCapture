@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FoldCapture AI</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0f1117;
+      --surface:  #1a1d27;
+      --border:   #2a2d3a;
+      --accent:   #6c63ff;
+      --accent2:  #a78bfa;
+      --success:  #22c55e;
+      --warn:     #f59e0b;
+      --danger:   #ef4444;
+      --text:     #e2e8f0;
+      --muted:    #64748b;
+      --font:     'Inter', system-ui, sans-serif;
+      --mono:     'JetBrains Mono', 'Fira Code', monospace;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 0.4rem;
+    }
+    header p {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 2rem;
+      width: 100%;
+      max-width: 640px;
+    }
+
+    /* ── Form ── */
+    .field { margin-bottom: 1.25rem; }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    input[type="url"], input[type="text"] {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      color: var(--text);
+      font-size: 1rem;
+      font-family: var(--font);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input[type="url"]:focus, input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    /* ── Toggle ── */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+    .toggle {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle-track {
+      position: absolute;
+      inset: 0;
+      background: var(--border);
+      border-radius: 99px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .toggle input:checked + .toggle-track { background: var(--accent); }
+    .toggle-track::after {
+      content: '';
+      position: absolute;
+      left: 3px; top: 3px;
+      width: 18px; height: 18px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+    .toggle input:checked + .toggle-track::after { transform: translateX(20px); }
+    .toggle-label { font-size: 0.9rem; }
+    .toggle-label small { display: block; color: var(--muted); font-size: 0.78rem; margin-top: 1px; }
+
+    /* ── Button ── */
+    button {
+      width: 100%;
+      padding: 0.85rem;
+      background: var(--accent);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    button:hover:not(:disabled) { opacity: 0.9; }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Progress area ── */
+    #progress-section {
+      margin-top: 1.5rem;
+      display: none;
+    }
+    #progress-section.visible { display: block; }
+
+    .progress-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.75rem;
+    }
+    .progress-header span { font-size: 0.85rem; font-weight: 500; color: var(--muted); }
+
+    /* ── Progress bars ── */
+    .bars { display: flex; gap: 0.75rem; margin-bottom: 1rem; }
+    .bar-group { flex: 1; }
+    .bar-group label {
+      font-size: 0.75rem;
+      margin-bottom: 0.3rem;
+      display: flex;
+      justify-content: space-between;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .bar-track {
+      height: 6px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+    .bar-fill.desktop { background: var(--accent); }
+    .bar-fill.mobile  { background: var(--accent2); }
+
+    /* ── Log ── */
+    #log {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      line-height: 1.6;
+      height: 220px;
+      overflow-y: auto;
+      color: var(--muted);
+      scroll-behavior: smooth;
+    }
+    #log .line { display: block; }
+    #log .line.info    { color: var(--text); }
+    #log .line.success { color: var(--success); }
+    #log .line.warn    { color: var(--warn); }
+    #log .line.error   { color: var(--danger); }
+
+    /* ── Result banner ── */
+    #result {
+      display: none;
+      margin-top: 1rem;
+      padding: 1rem 1.25rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    #result.success { border-color: var(--success); background: rgba(34,197,94,0.08); }
+    #result.error   { border-color: var(--danger);  background: rgba(239,68,68,0.08); }
+    #result.visible { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+
+    #result-text { font-size: 0.9rem; line-height: 1.5; }
+    #result-text strong { display: block; margin-bottom: 0.2rem; }
+
+    #download-btn {
+      width: auto;
+      padding: 0.5rem 1.25rem;
+      font-size: 0.85rem;
+      background: var(--success);
+      border-radius: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* ── Footer ── */
+    footer {
+      margin-top: 2rem;
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ FoldCapture AI</h1>
+  <p>Fold-by-fold screenshots for desktop &amp; mobile — powered by Playwright + Claude</p>
+</header>
+
+<div class="card">
+  <!-- Form -->
+  <div class="field">
+    <label for="url-input">Webpage URL</label>
+    <input id="url-input" type="text" placeholder="https://stripe.com" autocomplete="off" />
+  </div>
+
+  <div class="toggle-row">
+    <label class="toggle">
+      <input type="checkbox" id="semantic-toggle" />
+      <div class="toggle-track"></div>
+    </label>
+    <div class="toggle-label">
+      Semantic naming (Claude AI)
+      <small>Labels each fold: hero_section, product_grid, footer…</small>
+    </div>
+  </div>
+
+  <button id="capture-btn">Capture Screenshots</button>
+
+  <!-- Progress -->
+  <div id="progress-section">
+    <div class="progress-header">
+      <span id="status-text">Initializing...</span>
+    </div>
+
+    <div class="bars">
+      <div class="bar-group">
+        <label>
+          Desktop
+          <span id="desktop-count">0 / ?</span>
+        </label>
+        <div class="bar-track">
+          <div class="bar-fill desktop" id="desktop-bar"></div>
+        </div>
+      </div>
+      <div class="bar-group">
+        <label>
+          Mobile
+          <span id="mobile-count">0 / ?</span>
+        </label>
+        <div class="bar-track">
+          <div class="bar-fill mobile" id="mobile-bar"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="log"></div>
+  </div>
+
+  <!-- Result -->
+  <div id="result">
+    <div id="result-text">
+      <strong id="result-title"></strong>
+      <span id="result-body"></span>
+    </div>
+    <button id="download-btn" style="display:none">⬇ Download ZIP</button>
+  </div>
+</div>
+
+<footer>FoldCapture AI · Built with Playwright &amp; Claude Opus 4.6</footer>
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────────────
+  let jobId   = null;
+  let sse     = null;
+  const totals = { desktop: 0, mobile: 0 };
+  const counts = { desktop: 0, mobile: 0 };
+
+  // ── Elements ───────────────────────────────────────────────────────────────
+  const urlInput      = document.getElementById('url-input');
+  const semanticToggle = document.getElementById('semantic-toggle');
+  const captureBtn    = document.getElementById('capture-btn');
+  const progressSec   = document.getElementById('progress-section');
+  const statusText    = document.getElementById('status-text');
+  const logEl         = document.getElementById('log');
+  const resultEl      = document.getElementById('result');
+  const resultTitle   = document.getElementById('result-title');
+  const resultBody    = document.getElementById('result-body');
+  const downloadBtn   = document.getElementById('download-btn');
+  const desktopBar    = document.getElementById('desktop-bar');
+  const mobileBar     = document.getElementById('mobile-bar');
+  const desktopCount  = document.getElementById('desktop-count');
+  const mobileCount   = document.getElementById('mobile-count');
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  function appendLog(msg, cls = 'info') {
+    const line = document.createElement('span');
+    line.className = `line ${cls}`;
+    line.textContent = msg;
+    logEl.appendChild(line);
+    logEl.appendChild(document.createTextNode('\n'));
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function updateBar(viewport, fold, total) {
+    counts[viewport] = fold;
+    totals[viewport] = Math.max(totals[viewport], total);
+    const pct = totals[viewport] ? Math.round((counts[viewport] / totals[viewport]) * 100) : 0;
+
+    if (viewport === 'desktop') {
+      desktopBar.style.width = `${pct}%`;
+      desktopCount.textContent = `${fold} / ${totals[viewport] || '?'}`;
+    } else {
+      mobileBar.style.width = `${pct}%`;
+      mobileCount.textContent = `${fold} / ${totals[viewport] || '?'}`;
+    }
+  }
+
+  function reset() {
+    logEl.innerHTML = '';
+    resultEl.className = '';
+    resultEl.style.display = 'none';
+    totals.desktop = totals.mobile = 0;
+    counts.desktop = counts.mobile = 0;
+    desktopBar.style.width = '0%';
+    mobileBar.style.width  = '0%';
+    desktopCount.textContent = '0 / ?';
+    mobileCount.textContent  = '0 / ?';
+    downloadBtn.style.display = 'none';
+    if (sse) { sse.close(); sse = null; }
+  }
+
+  // ── SSE handler ────────────────────────────────────────────────────────────
+  function handleEvent(event) {
+    const data = JSON.parse(event.data);
+
+    switch (data.type) {
+      case 'log':
+        appendLog(data.message);
+        statusText.textContent = data.message.replace(/^\[.*?\]\s*/, '').slice(0, 60);
+        break;
+
+      case 'total':
+        totals[data.viewport] = data.total;
+        if (data.viewport === 'desktop') desktopCount.textContent = `0 / ${data.total}`;
+        else mobileCount.textContent = `0 / ${data.total}`;
+        break;
+
+      case 'fold':
+        updateBar(data.viewport, data.fold, data.total);
+        break;
+
+      case 'done':
+        statusText.textContent = 'Complete!';
+        desktopBar.style.width = '100%';
+        mobileBar.style.width  = '100%';
+        desktopCount.textContent = `${data.web} / ${data.web}`;
+        mobileCount.textContent  = `${data.mobile} / ${data.mobile}`;
+
+        appendLog(`✓ Done! Desktop: ${data.web} | Mobile: ${data.mobile}`, 'success');
+
+        resultEl.className = 'visible success';
+        resultTitle.textContent = '✓ Capture complete';
+        resultBody.textContent  = `${data.web} desktop + ${data.mobile} mobile screenshots saved.`;
+        downloadBtn.style.display = '';
+        downloadBtn.onclick = () => window.location = `/download/${jobId}`;
+
+        captureBtn.disabled = false;
+        captureBtn.textContent = 'Capture Screenshots';
+        if (sse) { sse.close(); sse = null; }
+        break;
+
+      case 'error':
+        appendLog(`✗ Error: ${data.message}`, 'error');
+        statusText.textContent = 'Failed';
+        resultEl.className = 'visible error';
+        resultTitle.textContent = '✗ Capture failed';
+        resultBody.textContent  = data.message;
+        captureBtn.disabled = false;
+        captureBtn.textContent = 'Capture Screenshots';
+        if (sse) { sse.close(); sse = null; }
+        break;
+    }
+  }
+
+  // ── Capture ────────────────────────────────────────────────────────────────
+  captureBtn.addEventListener('click', async () => {
+    const url = urlInput.value.trim();
+    if (!url) { urlInput.focus(); return; }
+
+    reset();
+    captureBtn.disabled = true;
+    captureBtn.textContent = 'Capturing…';
+    progressSec.classList.add('visible');
+    statusText.textContent = 'Starting...';
+
+    try {
+      const resp = await fetch('/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, semantic: semanticToggle.checked }),
+      });
+
+      const json = await resp.json();
+      if (!resp.ok) {
+        appendLog(`✗ ${json.error}`, 'error');
+        resultEl.className = 'visible error';
+        resultTitle.textContent = '✗ Error';
+        resultBody.textContent  = json.error;
+        captureBtn.disabled = false;
+        captureBtn.textContent = 'Capture Screenshots';
+        return;
+      }
+
+      jobId = json.jobId;
+      appendLog(`Job started (${jobId.slice(0, 8)}…)`);
+
+      sse = new EventSource(`/events/${jobId}`);
+      sse.onmessage = handleEvent;
+      sse.onerror   = () => {
+        if (sse.readyState === EventSource.CLOSED) return; // normal close
+        appendLog('Connection interrupted — retrying...', 'warn');
+      };
+
+    } catch (err) {
+      appendLog(`✗ Network error: ${err.message}`, 'error');
+      captureBtn.disabled = false;
+      captureBtn.textContent = 'Capture Screenshots';
+    }
+  });
+
+  // Allow pressing Enter in the URL field
+  urlInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') captureBtn.click();
+  });
+</script>
+</body>
+</html>
