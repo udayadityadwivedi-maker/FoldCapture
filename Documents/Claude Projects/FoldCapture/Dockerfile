@@ -1,20 +1,24 @@
-# Use the official Playwright image — has Chromium + all system deps pre-installed
-FROM mcr.microsoft.com/playwright:v1.50.0-jammy
+FROM node:20-slim
+
+# Install wget + ca-certs needed for Playwright's browser installer
+RUN apt-get update && apt-get install -y \
+    wget \
+    ca-certificates \
+    --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Install Node dependencies first (layer-cached unless package.json changes)
+# Install Node dependencies
 COPY package*.json ./
-RUN npm ci --omit=dev
+RUN npm ci
+
+# Install Chromium + all its OS-level dependencies in one step
+RUN npx playwright install chromium --with-deps
 
 # Copy source
 COPY . .
 
-# Expose web server port
 EXPOSE 3000
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=15s \
-  CMD curl -f http://localhost:3000/ || exit 1
 
 CMD ["node", "server.js"]
