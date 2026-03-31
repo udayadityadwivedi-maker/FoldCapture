@@ -11,7 +11,7 @@ WORKDIR /app
 
 # Install Node dependencies
 COPY package*.json ./
-RUN npm ci
+RUN npm install
 
 # Install Chromium + all its OS-level dependencies in one step
 RUN npx playwright install chromium --with-deps
